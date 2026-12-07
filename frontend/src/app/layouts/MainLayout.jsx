@@ -7,10 +7,20 @@ import Footer from "../../features/landing/sections/Footer";
 import FloatingParticles from "../../shared/UI/FloatingParticles";
 import ScrollToTop from "../../shared/UI/ScrollToTop";
 import CelestialStarTrail from "../../animations/CelestialStarTrail";
+import ErrorBoundary from "../../shared/UI/ErrorBoundary";
+import Spinner from "../../shared/UI/Spinner";
 
 const TrendingSideNav = lazy(() =>
   import("../../features/landing/components/TrendingSideNav")
 );
+
+function RouteLoadingFallback() {
+  return (
+    <div className="min-h-[65dvh] flex items-center justify-center bg-(--bg)">
+      <Spinner />
+    </div>
+  );
+}
 
 export default function MainLayout() {
   const location = useLocation();
@@ -42,15 +52,16 @@ export default function MainLayout() {
             : "pt-24 md:pt-32"
         } relative z-10`}
       >
-        <Outlet />
+        <ErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
       </div>
 
-      {location.pathname !== "/login" &&
-        location.pathname !== "/signup" && (
-          <Suspense fallback={null}>
-            <Footer />
-          </Suspense>
-        )}
+      <Suspense fallback={null}>
+        <Footer />
+      </Suspense>
     </div>
   );
 }

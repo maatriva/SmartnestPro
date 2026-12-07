@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { Link } from "react-router-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Sparkles,
@@ -285,12 +286,12 @@ export default function HowWeHelpSection() {
             >
               Talk to our team
             </a>
-            <a
-              href="/survey"
+            <Link
+              to="/survey"
               className="px-5 py-2.5 rounded-full clay-btn clay-btn-primary text-xs sm:text-sm font-semibold text-white shadow-sm cursor-pointer"
             >
               Take Parent Survey
-            </a>
+            </Link>
           </div>
         </div>
 

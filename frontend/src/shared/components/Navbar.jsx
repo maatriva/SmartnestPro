@@ -1,17 +1,15 @@
 import { useLayoutEffect, useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, Download, Sparkles, Heart } from "lucide-react";
+import { Menu, X, Download } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
-import useAuth from "../../features/auth/hooks/useAuth";
 import { NAV_LINKS, APP_DOWNLOAD_LINK } from "../constants/navigation";
 import useBodyScrollLock from "../hooks/useBodyScrollLock";
 import { navbarEntranceAnimation } from "../../animations/navbarAnimation";
 
 const Navbar = () => {
   const navRef = useRef(null);
-  const { user, logout } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const location = useLocation();
 
@@ -25,6 +23,13 @@ const Navbar = () => {
   useEffect(() => {
     setIsMenuOpen(false);
   }, [location]);
+
+  const isLinkActive = (path) => {
+    if (path.startsWith("/#")) {
+      return location.pathname === "/" && location.hash === path.slice(1);
+    }
+    return location.pathname === path && !location.hash;
+  };
 
   return (
     <nav
@@ -56,42 +61,18 @@ const Navbar = () => {
         <ul className="hidden lg:flex items-center gap-7 font-semibold text-sm">
           {NAV_LINKS.map((link, i) => (
             <li key={i} className="nav-item">
-              {link.path.startsWith("/#") ? (
-                <a
-                  href={link.path}
-                  className="nav-link inline-block text-(--text-primary) hover:text-(--brand-accent) transition duration-150"
-                >
-                  {link.name}
-                </a>
-              ) : (
-                <Link
-                  to={link.path}
-                  className={`nav-link inline-block transition duration-150 ${
-                    location.pathname === link.path
-                      ? "text-(--brand-accent) font-bold"
-                      : "text-(--text-primary) hover:text-(--brand-accent)"
-                  }`}
-                >
-                  {link.name}
-                </Link>
-              )}
-            </li>
-          ))}
-
-          {user?.is_admin && (
-            <li className="nav-item">
               <Link
-                to="/admin"
-                className={`nav-link inline-block text-(--brand-accent) font-bold hover:text-(--text-primary) transition duration-150 ${
-                  location.pathname === "/admin"
-                    ? "bg-(--brand-accent) px-3 py-1 rounded-full text-white"
-                    : ""
+                to={link.path}
+                className={`nav-link inline-block transition duration-150 ${
+                  isLinkActive(link.path)
+                    ? "text-(--brand-accent) font-bold"
+                    : "text-(--text-primary) hover:text-(--brand-accent)"
                 }`}
               >
-                Admin
+                {link.name}
               </Link>
             </li>
-          )}
+          ))}
         </ul>
 
         {/* Desktop Actions */}
@@ -108,26 +89,12 @@ const Navbar = () => {
             <span>Download APK</span>
           </a>
 
-          {user ? (
-            <div className="flex items-center gap-3">
-              <span className="text-(--text-primary) text-sm font-semibold">
-                Hi, {user.name.split(" ")[0]}
-              </span>
-              <button
-                onClick={logout}
-                className="px-4 py-1.5 clay-btn clay-btn-secondary text-xs"
-              >
-                Logout
-              </button>
-            </div>
-          ) : (
-            <Link
-              to="/survey"
-              className="px-5 py-2 clay-btn clay-btn-primary text-xs sm:text-sm font-semibold shadow-sm hover:shadow-md"
-            >
-              Take Survey
-            </Link>
-          )}
+          <Link
+            to="/survey"
+            className="px-5 py-2 clay-btn clay-btn-primary text-xs sm:text-sm font-semibold shadow-sm hover:shadow-md"
+          >
+            Take Survey
+          </Link>
         </div>
 
         {/* Mobile Clay Hamburger Toggle */}
@@ -195,29 +162,18 @@ const Navbar = () => {
                   {/* Nav Links */}
                   <div className="flex flex-col gap-2 py-2">
                     {NAV_LINKS.map((link, i) => (
-                      link.path.startsWith("/#") ? (
-                        <a
-                          key={i}
-                          href={link.path}
-                          onClick={() => setIsMenuOpen(false)}
-                          className="px-4 py-3 rounded-2xl font-bold text-base text-(--text-dark) hover:bg-(--primary-soft) hover:text-(--primary) transition-all"
-                        >
-                          {link.name}
-                        </a>
-                      ) : (
-                        <Link
-                          key={i}
-                          to={link.path}
-                          onClick={() => setIsMenuOpen(false)}
-                          className={`px-4 py-3 rounded-2xl font-bold text-base transition-all ${
-                            location.pathname === link.path
-                              ? "bg-(--primary-soft) text-(--primary)"
-                              : "text-(--text-dark) hover:bg-(--primary-soft) hover:text-(--primary)"
-                          }`}
-                        >
-                          {link.name}
-                        </Link>
-                      )
+                      <Link
+                        key={i}
+                        to={link.path}
+                        onClick={() => setIsMenuOpen(false)}
+                        className={`px-4 py-3 rounded-2xl font-bold text-base transition-all ${
+                          isLinkActive(link.path)
+                            ? "bg-(--primary-soft) text-(--primary)"
+                            : "text-(--text-dark) hover:bg-(--primary-soft) hover:text-(--primary)"
+                        }`}
+                      >
+                        {link.name}
+                      </Link>
                     ))}
                   </div>
 
@@ -237,7 +193,7 @@ const Navbar = () => {
                       onClick={() => setIsMenuOpen(false)}
                       className="w-full py-3.5 rounded-full clay-btn clay-btn-primary text-sm font-bold text-center"
                     >
-                      Take Baby Care Survey
+                      Take Survey
                     </Link>
                   </div>
                 </motion.div>

@@ -5,8 +5,6 @@ import { HelmetProvider } from "react-helmet-async";
 import App from "./app/App";
 import "./styles/index.css";
 import { BrowserRouter } from "react-router-dom";
-import { AuthProvider } from "./features/auth/context/AuthContext";
-import { GoogleOAuthProvider } from '@react-oauth/google';
 
 if (typeof document !== "undefined") {
   document.body.style.overflow = "";
@@ -15,20 +13,16 @@ if (typeof document !== "undefined") {
 const rootElement = document.getElementById("root");
 
 const app = (
-  <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
-    <HelmetProvider>
-      <BrowserRouter>
-        <ParallaxProvider>
-          <AuthProvider>
-            <App />
-          </AuthProvider>
-        </ParallaxProvider>
-      </BrowserRouter>
-    </HelmetProvider>
-  </GoogleOAuthProvider>
+  <HelmetProvider>
+    <BrowserRouter>
+      <ParallaxProvider>
+        <App />
+      </ParallaxProvider>
+    </BrowserRouter>
+  </HelmetProvider>
 );
 
-if (rootElement.hasChildNodes()) {
+if (rootElement.children.length > 0) {
   hydrateRoot(rootElement, app);
 } else {
   createRoot(rootElement).render(app);

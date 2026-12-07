@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, createContext, useContext } from "react";
+import React, { useEffect, useState, createContext, useContext } from "react";
 import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -10,15 +10,14 @@ const SmoothScrollContext = createContext(null);
 export const useSmoothScroll = () => useContext(SmoothScrollContext);
 
 export default function SmoothScrollProvider({ children }) {
-  const lenisRef = useRef(null);
+  const [lenisInstance, setLenisInstance] = useState(null);
 
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    // Initialize Lenis with optimized settings
     const lenis = new Lenis({
       duration: prefersReducedMotion ? 0.01 : 1.1,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // smooth exponential ease
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       orientation: "vertical",
       gestureOrientation: "vertical",
       smoothWheel: !prefersReducedMotion,
@@ -26,12 +25,10 @@ export default function SmoothScrollProvider({ children }) {
       touchMultiplier: 1.5,
     });
 
-    lenisRef.current = lenis;
+    setLenisInstance(lenis);
 
-    // Connect Lenis scroll events to GSAP ScrollTrigger
     lenis.on("scroll", ScrollTrigger.update);
 
-    // Sync via a single unified GSAP ticker loop
     const tickerUpdate = (time) => {
       lenis.raf(time * 1000);
     };
@@ -39,7 +36,7 @@ export default function SmoothScrollProvider({ children }) {
     gsap.ticker.add(tickerUpdate);
     gsap.ticker.lagSmoothing(0);
 
-    // Intercept in-page hash anchor clicks to smoothly scroll via Lenis
+    // Intercept in-page hash anchor clicks when target exists on the current page
     const handleAnchorClick = (e) => {
       const target = e.target.closest("a[href^='#'], a[href*='/#']");
       if (!target) return;
@@ -66,12 +63,12 @@ export default function SmoothScrollProvider({ children }) {
       document.removeEventListener("click", handleAnchorClick);
       gsap.ticker.remove(tickerUpdate);
       lenis.destroy();
-      lenisRef.current = null;
+      setLenisInstance(null);
     };
   }, []);
 
   return (
-    <SmoothScrollContext.Provider value={lenisRef.current}>
+    <SmoothScrollContext.Provider value={lenisInstance}>
       {children}
     </SmoothScrollContext.Provider>
   );

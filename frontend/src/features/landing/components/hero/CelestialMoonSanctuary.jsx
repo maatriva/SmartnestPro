@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect, lazy, Suspense } from "react";
 import { motion, useMotionValue, useSpring, useTransform, useReducedMotion } from "framer-motion";
 import { Sparkles, Moon, Heart } from "lucide-react";
+import ErrorBoundary from "../../../../shared/UI/ErrorBoundary";
 
 const ModelCursor = lazy(() => import("../../../../animations/ModelCursor"));
 
@@ -92,20 +93,22 @@ export default function CelestialMoonSanctuary() {
       <div className="relative z-15 w-full h-full flex items-center justify-center">
         {hasWebGL && !shouldReduceMotion && (
           <div className="w-full h-full flex items-center justify-center">
-            <Suspense fallback={null}>
-              <ModelCursor
-                targetSize={3.6}
-                modelColor="#F7F2EB" // Warm Pearl Bisque Ivory body
-                frameColor="#D9825F" // Terracotta Rose clay frame
-                mattressColor="#F7EFE6" // Warm Organic Cotton Bisque (Harmonious Ivory)
-                rodColor="#ECC880" // Champagne Honey Gold supporting rods
-                metalColor="#ECC880" // Honey gold accents & pins
-                tuskColor="#FFFBF5" // Soft Ivory White tusks
-                eyeColor="#2C1E21" // Deep Cocoa Onyx button eyes
-                detailColor="#20161C" // Cocoa OLED display
-                onLoaded={() => setIs3DReady(true)}
-              />
-            </Suspense>
+            <ErrorBoundary fallback={null}>
+              <Suspense fallback={null}>
+                <ModelCursor
+                  targetSize={3.6}
+                  modelColor="#F7F2EB" // Warm Pearl Bisque Ivory body
+                  frameColor="#D9825F" // Terracotta Rose clay frame
+                  mattressColor="#F7EFE6" // Warm Organic Cotton Bisque (Harmonious Ivory)
+                  rodColor="#ECC880" // Champagne Honey Gold supporting rods
+                  metalColor="#ECC880" // Honey gold accents & pins
+                  tuskColor="#FFFBF5" // Soft Ivory White tusks
+                  eyeColor="#2C1E21" // Deep Cocoa Onyx button eyes
+                  detailColor="#20161C" // Cocoa OLED display
+                  onLoaded={() => setIs3DReady(true)}
+                />
+              </Suspense>
+            </ErrorBoundary>
           </div>
         )}
       </div>

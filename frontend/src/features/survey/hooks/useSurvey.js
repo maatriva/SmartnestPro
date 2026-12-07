@@ -1,10 +1,8 @@
 import { useState } from "react";
-import useAuth from "../../auth/hooks/useAuth";
 import { submitSurveyAnswers } from "../services/surveyServices";
 import { questions, QUESTIONS_PER_PAGE } from "../constants/questions";
 
 export default function useSurvey() {
-  const { user } = useAuth();
   const [page, setPage] = useState(0);
   const [answers, setAnswers] = useState({});
   const [submitted, setSubmitted] = useState(false);
@@ -120,11 +118,11 @@ export default function useSurvey() {
       });
 
       await submitSurveyAnswers({
-        name: user ? user.name : "Anonymous Respondent",
-        email: user ? user.email : null,
+        name: "Anonymous Respondent",
+        email: null,
         phone: null,
         gender: null,
-        user_id: user ? user.id : null,
+        user_id: null,
         answers: formattedAnswers,
       });
       setSubmitted(true);
