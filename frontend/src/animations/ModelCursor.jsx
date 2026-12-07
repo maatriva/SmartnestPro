@@ -154,6 +154,8 @@ const ModelCursor = ({
 
     let model = null;
     let animationId = null;
+    let isCleanedUp = false;
+    let cdnDracoLoader = null;
 
     // Colors
     const sModelColor = sanitizeColor(modelColor, "#D9825F");
@@ -238,6 +240,8 @@ const ModelCursor = ({
     };
 
     const handleModelSuccess = (gltf) => {
+      if (isCleanedUp) return;
+
       const box = new THREE.Box3().setFromObject(gltf.scene);
       const center = box.getCenter(new THREE.Vector3());
       const size = box.getSize(new THREE.Vector3());
@@ -274,16 +278,18 @@ const ModelCursor = ({
       MODEL_PATH,
       handleModelSuccess,
       (xhr) => {
+        if (isCleanedUp) return;
         if (xhr.total > 0) {
           const percent = Math.round((xhr.loaded / xhr.total) * 100);
           setLoadProgress(percent);
         }
       },
       (error) => {
+        if (isCleanedUp) return;
         console.warn("Local Draco decode failed, trying Google CDN decoder...", error);
         // 2. Try Google CDN Draco decoder
         try {
-          const cdnDracoLoader = new DRACOLoader();
+          cdnDracoLoader = new DRACOLoader();
           cdnDracoLoader.setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/");
           const cdnLoader = new GLTFLoader();
           cdnLoader.setDRACOLoader(cdnDracoLoader);
@@ -293,6 +299,7 @@ const ModelCursor = ({
             handleModelSuccess,
             undefined,
             (cdnError) => {
+              if (isCleanedUp) return;
               console.warn("CDN Draco decode failed, falling back to uncompressed GLB...", cdnError);
               // 3. Fallback to uncompressed GLB
               const standardLoader = new GLTFLoader();
@@ -301,6 +308,7 @@ const ModelCursor = ({
                 handleModelSuccess,
                 undefined,
                 (finalErr) => {
+                  if (isCleanedUp) return;
                   console.error("All 3D model loaders failed:", finalErr);
                   setLoading(false);
                 }
@@ -308,12 +316,15 @@ const ModelCursor = ({
             }
           );
         } catch (e) {
+          if (isCleanedUp) return;
           const standardLoader = new GLTFLoader();
           standardLoader.load(
             "/3Dmodel.glb",
             handleModelSuccess,
             undefined,
-            () => setLoading(false)
+            () => {
+              if (!isCleanedUp) setLoading(false);
+            }
           );
         }
       }
@@ -407,6 +418,7 @@ const ModelCursor = ({
     container.addEventListener("pointerdown", onPointerDown);
 
     return () => {
+      isCleanedUp = true;
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("scroll", handleScroll);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
@@ -415,7 +427,8 @@ const ModelCursor = ({
       intersectionObserver.disconnect();
       cancelAnimationFrame(animationId);
       controls.dispose();
-      dracoLoader.dispose();
+      localDracoLoader.dispose();
+      if (cdnDracoLoader) cdnDracoLoader.dispose();
       pmremGenerator.dispose();
       if (envTexture) envTexture.dispose();
       shadowTex.dispose();
