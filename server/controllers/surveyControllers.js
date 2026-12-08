@@ -1,4 +1,5 @@
 import pool from "../db.js";
+import { sendSurveyCompletionEmail } from "../services/emailService.js";
 
 export const createSurvey = async (req, res) => {
   const { name, email, phone, gender, answers, user_id } = req.body;
@@ -21,9 +22,24 @@ export const createSurvey = async (req, res) => {
       [respondentName, respondentEmail, phone || null, gender || null, sanitizedAnswers, user_id || null]
     );
 
+    const savedSurvey = result.rows[0];
+
+    // Asynchronously notify contact@maatriva.co.in without blocking response
+    sendSurveyCompletionEmail({
+      surveyId: savedSurvey?.id,
+      name: respondentName,
+      email: respondentEmail,
+      phone: phone || null,
+      gender: gender || null,
+      answers,
+      createdAt: savedSurvey?.created_at,
+    }).catch((err) => {
+      console.error("[Survey Controller] Email dispatch error:", err);
+    });
+
     res.status(201).json({
       message: "Survey submitted successfully",
-      survey: result.rows[0],
+      survey: savedSurvey,
     });
   } catch (error) {
     console.error("Error saving survey:", error);

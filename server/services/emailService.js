@@ -28,6 +28,21 @@ const getAdminEmail = () => {
   return process.env.ADMIN_EMAIL?.trim() || "admin@maatriva.co.in";
 };
 
+// Contact & survey recipient
+const getContactEmail = () => {
+  return process.env.CONTACT_EMAIL?.trim() || "contact@maatriva.co.in";
+};
+
+const escapeHtml = (value) => {
+  if (value === null || value === undefined) return "";
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+};
+
 // Base HTML wrapper with Maatriva MedTech styling
 const renderBaseTemplate = ({ title, preheader, content }) => {
   return `
@@ -184,7 +199,7 @@ const renderBaseTemplate = ({ title, preheader, content }) => {
 /**
  * Generic internal sender with logging and safe fallback
  */
-export const sendEmail = async ({ to, subject, html, text }) => {
+export const sendEmail = async ({ to, subject, html, text, replyTo }) => {
   const resend = getResendClient();
 
   if (!resend) {
@@ -197,16 +212,27 @@ export const sendEmail = async ({ to, subject, html, text }) => {
   const from = getFromEmail();
 
   try {
-    const data = await resend.emails.send({
+    const payload = {
       from,
       to: Array.isArray(to) ? to : [to],
       subject,
       html,
       text: text || subject,
-    });
+    };
 
-    console.log(`[Resend Email] Email sent successfully to ${to}. ID: ${data?.data?.id || "OK"}`);
-    return { success: true, data };
+    if (replyTo) {
+      payload.replyTo = replyTo;
+    }
+
+    const result = await resend.emails.send(payload);
+
+    if (result?.error) {
+      console.error(`[Resend Email] API error sending email to ${to}:`, result.error);
+      return { success: false, error: result.error.message || result.error };
+    }
+
+    console.log(`[Resend Email] Email sent successfully to ${to}. ID: ${result?.data?.id || "OK"}`);
+    return { success: true, data: result };
   } catch (err) {
     console.error(`[Resend Email] Failed to send email to ${to}:`, err?.message || err);
     return { success: false, error: err?.message || err };
@@ -221,11 +247,15 @@ export const sendContactEmails = async ({ name, email, organization, message }) 
     dateStyle: "medium",
     timeStyle: "short",
   });
+  const safeName = escapeHtml(name);
+  const safeEmail = escapeHtml(email);
+  const safeOrganization = escapeHtml(organization);
+  const safeMessage = escapeHtml(message);
 
-  // Admin Notification
+  // Team Notification -> contact@maatriva.co.in
   const adminHtml = renderBaseTemplate({
-    title: `New Contact Inquiry: ${name}`,
-    preheader: `New message received from ${name} on Maatriva`,
+    title: `New Contact Inquiry: ${safeName}`,
+    preheader: `New message received from ${safeName} on Maatriva`,
     content: `
       <h2 class="heading">New Contact Form Submission</h2>
       <p class="paragraph">A visitor submitted an inquiry through the Maatriva website:</p>
@@ -233,17 +263,17 @@ export const sendContactEmails = async ({ name, email, organization, message }) 
       <div class="data-card">
         <div class="data-row">
           <span class="data-label">Sender Name:</span>
-          <span class="data-value">${name}</span>
+          <span class="data-value">${safeName}</span>
         </div>
         <div class="data-row">
           <span class="data-label">Email:</span>
-          <span class="data-value"><a href="mailto:${email}">${email}</a></span>
+          <span class="data-value"><a href="mailto:${safeEmail}">${safeEmail}</a></span>
         </div>
         ${
           organization
             ? `<div class="data-row">
                 <span class="data-label">Organization:</span>
-                <span class="data-value">${organization}</span>
+                <span class="data-value">${safeOrganization}</span>
               </div>`
             : ""
         }
@@ -255,7 +285,7 @@ export const sendContactEmails = async ({ name, email, organization, message }) 
 
       <div style="margin-top: 16px;">
         <p style="font-weight: 600; color: #334155; margin-bottom: 8px;">Message:</p>
-        <div style="background-color: #f1f5f9; padding: 14px 16px; border-radius: 8px; font-size: 14px; line-height: 1.6; color: #1e293b; white-space: pre-wrap;">${message}</div>
+        <div style="background-color: #f1f5f9; padding: 14px 16px; border-radius: 8px; font-size: 14px; line-height: 1.6; color: #1e293b; white-space: pre-wrap;">${safeMessage}</div>
       </div>
     `,
   });
@@ -265,7 +295,7 @@ export const sendContactEmails = async ({ name, email, organization, message }) 
     title: `We received your message | Maatriva`,
     preheader: `Thank you for reaching out to Maatriva. We will get back to you shortly.`,
     content: `
-      <h2 class="heading">Thank You for Contacting Us, ${name}</h2>
+      <h2 class="heading">Thank You for Contacting Us, ${safeName}</h2>
       <p class="paragraph">
         We have received your message and our team is already reviewing it.
         We strive to respond to all inquiries within 24 to 48 hours.
@@ -274,13 +304,13 @@ export const sendContactEmails = async ({ name, email, organization, message }) 
       <div class="data-card">
         <div class="data-row">
           <span class="data-label">Your Message:</span>
-          <span class="data-value" style="font-style: italic;">"${message}"</span>
+          <span class="data-value" style="font-style: italic;">"${safeMessage}"</span>
         </div>
         ${
           organization
             ? `<div class="data-row">
                 <span class="data-label">Organization:</span>
-                <span class="data-value">${organization}</span>
+                <span class="data-value">${safeOrganization}</span>
               </div>`
             : ""
         }
@@ -294,10 +324,11 @@ export const sendContactEmails = async ({ name, email, organization, message }) 
 
   return Promise.allSettled([
     sendEmail({
-      to: getAdminEmail(),
+      to: getContactEmail(),
+      replyTo: email,
       subject: `[Maatriva Contact] New message from ${name}`,
       html: adminHtml,
-      text: `New contact submission from ${name} (${email}): ${message}`,
+      text: `New contact submission from ${name} (${email})${organization ? ` [${organization}]` : ""}: ${message}`,
     }),
     sendEmail({
       to: email,
@@ -509,6 +540,153 @@ export const sendAdminAlertEmail = async ({
     subject: `[Maatriva Alert] ${subject}`,
     html: alertHtml,
     text: `${title || subject}\n\n${recipientName ? `Hello ${recipientName},\n\n` : ""}${message}\n\nThis communication was dispatched directly by the Maatriva Executive Administration. For support, contact support@maatriva.co.in.\n\n— Maatriva Administration`,
+  });
+};
+
+const SURVEY_QUESTION_LABELS = {
+  Q1: "Respondent profile",
+  Q2: "Premature birth / congenital NICU history",
+  Q3: "Concern when baby is unsupervised (1-5)",
+  Q4: "Biggest monitoring concern",
+  Q5: "Perceived product value (1-5)",
+  Q6: "Top 2 desired features",
+  Q7: "Purchase likelihood (0-10)",
+  Q8: "Maximum reasonable price",
+  Q9: "Preferred payment model",
+  Q10: "Biggest purchase concern",
+  Q11: "Top confidence factor",
+  Q12: "Preferred purchase channel",
+  Q13: "Recommendation likelihood (0-10)",
+  Q14: "Reason to buy (optional)",
+  Q15: "Reason not to buy (optional)",
+  Q16: "₹45,000 price evaluation (0-10)",
+};
+
+/**
+ * 5. Survey Completion Notification -> contact@maatriva.co.in
+ */
+export const sendSurveyCompletionEmail = async ({
+  surveyId,
+  name = "Anonymous Respondent",
+  email = null,
+  phone = null,
+  gender = null,
+  answers = {},
+  createdAt = new Date(),
+}) => {
+  let parsedAnswers = answers;
+  if (typeof answers === "string") {
+    try {
+      parsedAnswers = JSON.parse(answers);
+    } catch {
+      parsedAnswers = { raw: answers };
+    }
+  }
+
+  const formattedDate = new Date(createdAt || Date.now()).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+
+  const answerEntries = Object.entries(parsedAnswers || {}).filter(([key]) => !key.endsWith("_other"));
+
+  const rowsHtml = answerEntries
+    .map(([key, rawVal]) => {
+      const otherText = parsedAnswers?.[`${key}_other`];
+      const formattedVal = Array.isArray(rawVal)
+        ? rawVal.join(", ")
+        : rawVal === undefined || rawVal === null || rawVal === ""
+        ? "Not answered"
+        : String(rawVal);
+      const displayVal = otherText ? `${formattedVal} (${otherText})` : formattedVal;
+      const label = SURVEY_QUESTION_LABELS[key] ? `${key}: ${SURVEY_QUESTION_LABELS[key]}` : key;
+
+      return `
+        <div class="data-row">
+          <span class="data-label">${escapeHtml(label)}</span>
+          <span class="data-value">${escapeHtml(displayVal)}</span>
+        </div>
+      `;
+    })
+    .join("");
+
+  const textSummary = answerEntries
+    .map(([key, rawVal]) => {
+      const otherText = parsedAnswers?.[`${key}_other`];
+      const formattedVal = Array.isArray(rawVal)
+        ? rawVal.join(", ")
+        : rawVal === undefined || rawVal === null || rawVal === ""
+        ? "Not answered"
+        : String(rawVal);
+      const displayVal = otherText ? `${formattedVal} (${otherText})` : formattedVal;
+      const label = SURVEY_QUESTION_LABELS[key] ? `${key} (${SURVEY_QUESTION_LABELS[key]})` : key;
+      return `${label}: ${displayVal}`;
+    })
+    .join("\n");
+
+  const surveyHtml = renderBaseTemplate({
+    title: `New Maatriva Survey Completed${surveyId ? ` (#${surveyId})` : ""}`,
+    preheader: `A respondent completed the Maatriva parent & baby care survey.`,
+    content: `
+      <h2 class="heading">New Survey Submission Completed</h2>
+      <p class="paragraph">A visitor completed all sections of the Maatriva Baby Care Survey:</p>
+
+      <div class="data-card">
+        ${
+          surveyId
+            ? `<div class="data-row">
+                <span class="data-label">Survey ID:</span>
+                <span class="data-value">#${escapeHtml(surveyId)}</span>
+              </div>`
+            : ""
+        }
+        <div class="data-row">
+          <span class="data-label">Respondent:</span>
+          <span class="data-value">${escapeHtml(name || "Anonymous Respondent")}</span>
+        </div>
+        ${
+          email
+            ? `<div class="data-row">
+                <span class="data-label">Email:</span>
+                <span class="data-value"><a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></span>
+              </div>`
+            : ""
+        }
+        ${
+          phone
+            ? `<div class="data-row">
+                <span class="data-label">Phone:</span>
+                <span class="data-value">${escapeHtml(phone)}</span>
+              </div>`
+            : ""
+        }
+        ${
+          gender
+            ? `<div class="data-row">
+                <span class="data-label">Gender:</span>
+                <span class="data-value">${escapeHtml(gender)}</span>
+              </div>`
+            : ""
+        }
+        <div class="data-row">
+          <span class="data-label">Completed At:</span>
+          <span class="data-value">${escapeHtml(formattedDate)}</span>
+        </div>
+      </div>
+
+      <h3 style="color: #0f172a; font-size: 16px; font-weight: 700; margin: 24px 0 10px;">Survey Responses</h3>
+      <div class="data-card">
+        ${rowsHtml || '<p class="paragraph" style="margin:0;">No responses recorded.</p>'}
+      </div>
+    `,
+  });
+
+  return sendEmail({
+    to: getContactEmail(),
+    ...(email ? { replyTo: email } : {}),
+    subject: `[Maatriva Survey] New Survey Completed${surveyId ? ` #${surveyId}` : ""} - ${name || "Anonymous Respondent"}`,
+    html: surveyHtml,
+    text: `New Maatriva survey completed${surveyId ? ` (#${surveyId})` : ""} by ${name || "Anonymous Respondent"} at ${formattedDate}.\n\n${textSummary}`,
   });
 };
 
